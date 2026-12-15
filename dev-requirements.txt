@@ -1,1 +1,1 @@
-pip-tools==0.3.6
+pip-tools==7.7.0

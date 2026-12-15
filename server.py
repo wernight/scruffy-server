@@ -10,15 +10,13 @@
  3. Browse http://localhost:8080/
 """
 from bottle import route, run, template, request, response, static_file, HTTPError
+from io import BytesIO
+from reportlab.graphics import renderPDF
+from urllib.parse import quote_plus
 import os
-import re
-import reportlab.graphics
 import suml.suml2pic
 import suml.yuml2dot
 import svglib.svglib
-import urllib
-import xml.dom.expatbuilder
-import xml.etree.ElementTree as ET
 
 @route('/favicon.ico')
 def favicon():
@@ -66,16 +64,13 @@ def image(type, spec=' ', ext='png'):
 
     # Convert SVG to PDF?
     if ext == 'pdf':
-        # Load SVG file.
-        doc = xml.dom.expatbuilder.parseString(data)
-
         # Convert to a RLG drawing
-        svg_renderer = svglib.svglib.SvgRenderer()
-        svg_renderer.render(doc.documentElement)
-        drawing = svg_renderer.finish()
+        drawing = svglib.svglib.svg2rlg(BytesIO(data))
+        if drawing is None:
+            return HTTPError(500, 'Failed to convert the diagram to PDF.')
 
         # Generate PDF.
-        data = reportlab.graphics.renderPDF.drawToString(drawing)
+        data = renderPDF.drawToString(drawing)
 
     # Server the generated image.
     if ext == 'png':
@@ -110,7 +105,7 @@ def index(type='class', spec=''):
             return HTTPError(404, 'Unhandled diagram type.')
         autocollapse = False
 
-    encoded_spec = urllib.quote_plus(spec.replace('\r\n', ',').replace('\r', ',').replace('\n', ','))
+    encoded_spec = quote_plus(spec.replace('\r\n', ',').replace('\r', ',').replace('\n', ','))
 
     return template(
         'index.tpl',
